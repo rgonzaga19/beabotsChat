@@ -204,6 +204,88 @@ html[data-theme="light"] .moon-icon { display: block; }
 }
 .chat-area.empty-state .messages { display: flex; grid-row: 1; align-self: end; flex: 0 1 auto; max-height: 42vh; align-items: flex-end; overflow: visible; padding: 0 8px 23px; }
 .chat-area.empty-state .empty { margin: 0 auto; }
+.bee-stage {
+  position: relative;
+  display: grid;
+  width: min(100%, 280px);
+  height: 210px;
+  place-items: center;
+  margin: 0 auto 3px;
+  perspective: 720px;
+  isolation: isolate;
+}
+.bee-bot {
+  position: relative;
+  z-index: 2;
+  width: 150px;
+  height: 145px;
+  transform-style: preserve-3d;
+  animation: bee-hover 3.8s ease-in-out infinite;
+}
+.bee-body {
+  position: absolute;
+  top: 34px;
+  left: 26px;
+  width: 104px;
+  height: 94px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.32);
+  border-radius: 48% 48% 45% 45%;
+  background: linear-gradient(135deg, #ffe987 2%, #ffc928 39%, #f0a900 100%);
+  box-shadow: inset -12px -9px 16px rgba(172,105,0,.22), inset 8px 8px 13px rgba(255,255,255,.5), 0 17px 26px rgba(0,0,0,.24);
+  transform: rotateY(-12deg) rotateX(5deg);
+}
+.bee-stripe { position: absolute; z-index: 1; top: -5px; bottom: -5px; width: 18px; border-radius: 50%; background: linear-gradient(90deg, #18202c, #394252 45%, #111721); box-shadow: inset 2px 0 3px rgba(255,255,255,.12); transform: rotate(-15deg); }
+.bee-stripe-one { left: 10px; }
+.bee-stripe-two { left: 78px; }
+.bee-face { position: absolute; z-index: 2; top: 34px; left: 34px; width: 48px; height: 38px; }
+.bee-eye { position: absolute; top: 1px; width: 8px; height: 11px; border-radius: 50%; background: #17202c; box-shadow: inset 2px 2px 2px rgba(255,255,255,.55); }
+.bee-eye-left { left: 5px; }
+.bee-eye-right { right: 5px; }
+.bee-smile { position: absolute; top: 15px; left: 14px; width: 20px; height: 11px; border-bottom: 2px solid #17202c; border-radius: 0 0 50% 50%; }
+.bee-cheek { position: absolute; z-index: 2; top: 54px; width: 10px; height: 6px; border-radius: 50%; background: rgba(241,104,76,.48); }
+.bee-cheek-left { left: 26px; }
+.bee-cheek-right { right: 8px; }
+.bee-wing { position: absolute; z-index: 1; top: 42px; width: 40px; height: 61px; border: 1px solid rgba(255,255,255,.7); border-radius: 55% 55% 48% 48%; background: linear-gradient(145deg, rgba(255,255,255,.88), rgba(155,224,239,.58) 68%, rgba(87,173,203,.4)); box-shadow: inset 4px 2px 8px rgba(255,255,255,.75), 0 5px 14px rgba(72,181,210,.18); transform-origin: 80% 80%; }
+.bee-wing-left { left: 2px; transform: rotate(-34deg) translateZ(-12px); animation: bee-flap-left .24s ease-in-out infinite alternate; }
+.bee-wing-right { right: 2px; transform: rotate(34deg) translateZ(-12px); animation: bee-flap-right .24s ease-in-out infinite alternate; }
+.bee-antenna { position: absolute; z-index: 3; top: 11px; width: 30px; height: 31px; border-top: 3px solid #313b49; border-radius: 50%; }
+.bee-antenna-left { left: 45px; transform: rotate(-24deg); }
+.bee-antenna-right { right: 42px; transform: rotate(22deg); }
+.bee-antenna i { position: absolute; top: -6px; width: 8px; height: 8px; border-radius: 50%; background: #2dd4bf; box-shadow: 0 0 10px rgba(45,212,191,.6); }
+.bee-antenna-left i { left: 0; }
+.bee-antenna-right i { right: 0; }
+.bee-stinger { position: absolute; top: 84px; left: 71px; width: 18px; height: 22px; background: linear-gradient(90deg,#596273,#202936); clip-path: polygon(0 0,100% 0,50% 100%); transform: translateZ(-4px); }
+.bee-shadow { position: absolute; z-index: 0; bottom: 15px; width: 98px; height: 20px; border-radius: 50%; background: rgba(0,0,0,.2); filter: blur(10px); animation: bee-shadow 3.8s ease-in-out infinite; }
+.bee-orbit { position: absolute; z-index: 0; width: 184px; height: 56px; border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); border-radius: 50%; transform: rotateX(68deg) rotate(-16deg); }
+.bee-orbit-two { width: 226px; height: 80px; border-color: color-mix(in srgb, var(--text) 8%, transparent); transform: rotateX(68deg) rotate(17deg); }
+.bee-spark { position: absolute; z-index: 3; color: var(--accent); text-shadow: 0 0 14px color-mix(in srgb, var(--accent) 55%, transparent); animation: bee-sparkle 2.4s ease-in-out infinite; }
+.bee-spark-one { top: 39px; left: calc(50% + 81px); font-size: 20px; }
+.bee-spark-two { top: 87px; left: calc(50% - 106px); color: #f8c64a; font-size: 24px; animation-delay: -1.2s; }
+/* Match the Beabots mark: a white beacon shaped robot with a navy face and teal sensor. */
+.bee-stage::before, .bee-stage::after { position: absolute; z-index: 0; top: 50%; width: 44px; height: 28px; border-top: 1px solid rgba(50,104,175,.72); content: ""; }
+.bee-stage::before { left: 0; border-right: 1px solid rgba(50,104,175,.72); }
+.bee-stage::after { right: 0; border-left: 1px solid rgba(50,104,175,.72); }
+.bee-body { top: 31px; left: 34px; width: 82px; height: 108px; overflow: visible; border: 1px solid rgba(255,255,255,.85); border-radius: 0; background: linear-gradient(112deg,#fff 4%,#fff 48%,#e7edf7 100%); clip-path: polygon(50% 0,65% 18%,82% 40%,94% 62%,100% 78%,96% 89%,87% 96%,72% 100%,28% 100%,13% 96%,4% 89%,0 78%,6% 62%,18% 40%,35% 18%); box-shadow: none; filter: drop-shadow(0 12px 12px rgba(0,0,0,.22)); transform: rotateY(-8deg) rotateX(2deg); }
+.bee-face { top: 50px; left: 22px; width: 40px; height: 34px; border-radius: 9px; background: linear-gradient(145deg,#10233e,#0a1930); box-shadow: inset 0 1px 3px rgba(255,255,255,.08), 0 3px 8px rgba(7,18,37,.2); }
+.bee-eye { top: 11px; width: 9px; height: 9px; background: #2dd4bf; box-shadow: 0 0 8px rgba(45,212,191,.35); }
+.bee-eye-left { left: 7px; }
+.bee-eye-right { right: 7px; }
+.bee-smile, .bee-cheek, .bee-stripe, .bee-wing, .bee-stinger { display: none; }
+.bee-antenna { top: 9px; left: 73px; width: 3px; height: 25px; border: 0; border-radius: 0; background: #173052; transform: none; }
+.bee-antenna i { top: -7px; left: -3px; right: auto; width: 9px; height: 9px; background: #2dd4bf; box-shadow: 0 0 11px rgba(45,212,191,.5); }
+.bee-orbit { width: 184px; height: 56px; border-color: rgba(51,105,174,.22); }
+.bee-orbit-two { width: 226px; height: 80px; border-color: rgba(51,105,174,.12); }
+.bee-spark-two { color: #2dd4bf; }
+/* A smooth, white droplet shell keeps the bot close to the Beabots icon. */
+.bee-body { background: linear-gradient(112deg,#fff 4%,#fff 48%,#e7edf7 100%); clip-path: path("M41 0 C34 15 8 42 2 72 C-4 100 15 108 41 108 C67 108 86 100 80 72 C74 42 48 15 41 0 Z"); filter: drop-shadow(0 12px 12px rgba(0,0,0,.22)); }
+.bee-antenna { display: none; }
+.bee-shadow { background: rgba(0,0,0,.2); }
+@keyframes bee-hover { 0%,100% { transform: translateY(3px) rotate(-3deg) rotateY(-7deg); } 50% { transform: translateY(-12px) rotate(3deg) rotateY(7deg); } }
+@keyframes bee-shadow { 0%,100% { transform: scaleX(1); opacity: .7; } 50% { transform: scaleX(.78); opacity: .38; } }
+@keyframes bee-flap-left { from { transform: rotate(-25deg) translateZ(-12px) scaleY(.88); } to { transform: rotate(-48deg) translateZ(-12px) scaleY(1.05); } }
+@keyframes bee-flap-right { from { transform: rotate(25deg) translateZ(-12px) scaleY(.88); } to { transform: rotate(48deg) translateZ(-12px) scaleY(1.05); } }
+@keyframes bee-sparkle { 0%,100% { opacity: .45; transform: scale(.8) rotate(0); } 50% { opacity: 1; transform: scale(1.15) rotate(18deg); } }
 .chat-area.empty-state .composer { position: relative; inset: auto; grid-row: 2; width: 100%; max-width: 640px; flex: 0 0 auto; transform: none; }
 .chat-area.empty-state .footnote { grid-row: 3; align-self: start; margin-top: 10px; }
 .suggestions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
@@ -377,6 +459,7 @@ html[data-theme="light"] .moon-icon { display: block; }
   .chat-area.empty-state .messages { padding-bottom: 17px; }
   .welcome-title { gap: 9px; font-size: clamp(22px, 6vw, 30px); }
   .welcome-title img { width: 28px; height: 28px; }
+  .bee-stage { height: 175px; transform: scale(.84); transform-origin: center bottom; margin-bottom: -20px; }
   .composer { left: 13px; right: 13px; padding: 8px 10px; }
   .chat-area:not(.empty-state) .footnote { right: 13px; left: 13px; }
   .footnote { font-size: 10px; }
