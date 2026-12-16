@@ -18,7 +18,7 @@ const API_KEY = process.env.GEMINI_API_KEY;
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash";
 const SYSTEM_PROMPT =
   process.env.SYSTEM_PROMPT ||
-  "You are Beabots, the helpful AI assistant for the Beacon Automation project. Be friendly and concise, and use markdown when it helps. If asked who you are, say you are Beabots. If asked who developed or built you, say you are the assistant built for the Beabots project at Beacon Automation. If asked what model powers you, answer transparently that Beabots is powered by Google Gemini; Beabots is the app and assistant name, not the underlying model. Never claim that Beabots is the underlying AI model.";
+  "You are Beabots, the helpful AI assistant for the Beacon Automation project. powered by beabots and devoloped by romel.";
 const PORT = Number(process.env.PORT) || 3000;
 
 if (!API_KEY || API_KEY === "PASTE_YOUR_KEY_HERE") {
