@@ -66,7 +66,7 @@
           <span class="bee-spark bee-spark-one">✦</span>
           <span class="bee-spark bee-spark-two">✧</span>
         </div>
-        <h2 class="welcome-title"><span id="welcome-message">What would you like to chat about today?</span></h2>
+        <h2 class="welcome-title"><span id="welcome-message"></span></h2>
       </div>
     </main>
 
@@ -122,7 +122,7 @@
     const welcomeMessage = document.getElementById("welcome-message");
     const hour = new Date().getHours();
     const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-    welcomeMessage.textContent = `${greeting}! What would you like to chat about today?`;
+    welcomeMessage.textContent = `${greeting}! How can I help?`;
   </script>
   <script src="app.js"></script>
 </body>

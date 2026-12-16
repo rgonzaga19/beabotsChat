@@ -194,7 +194,7 @@ html[data-theme="light"] .moon-icon { display: block; }
   display: grid; place-items: center;
 }
 .empty h2 { margin: 0 0 22px; font-weight: 600; }
-.welcome-title { display: flex; align-items: center; justify-content: center; gap: 13px; margin: 0; color: var(--text); font-family: Georgia, "Times New Roman", serif; font-size: clamp(25px, 3vw, 36px); font-weight: 400; letter-spacing: -.6px; }
+.welcome-title { display: flex; align-items: center; justify-content: center; gap: 13px; margin: 0; color: var(--text); font-family: Georgia, "Times New Roman", serif; font-size: clamp(22px, 2.5vw, 30px); font-weight: 400; letter-spacing: -.6px; }
 .welcome-title img { width: 34px; height: 34px; object-fit: contain; }
 .chat-area.empty-state {
   display: grid;
@@ -457,7 +457,7 @@ html[data-theme="light"] .moon-icon { display: block; }
   .conversation-action { opacity: 1; }
   .chat-area.empty-state { height: calc(100dvh - 48px); }
   .chat-area.empty-state .messages { padding-bottom: 17px; }
-  .welcome-title { gap: 9px; font-size: clamp(22px, 6vw, 30px); }
+  .welcome-title { gap: 9px; font-size: clamp(20px, 5vw, 26px); }
   .welcome-title img { width: 28px; height: 28px; }
   .bee-stage { height: 175px; transform: scale(.84); transform-origin: center bottom; margin-bottom: -20px; }
   .composer { left: 13px; right: 13px; padding: 8px 10px; }
