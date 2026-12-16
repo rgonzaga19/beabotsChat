@@ -36,14 +36,11 @@
   syncThemeToggle();
 
   let conversations = loadConversations();
-  let activeConversationId = loadActiveConversationId();
-  if (!conversations.some((conversation) => conversation.id === activeConversationId)) {
-    activeConversationId = conversations[0]?.id || null;
-  }
-  if (!conversations.length) {
-    conversations = [makeConversation()];
-    activeConversationId = conversations[0].id;
-  }
+  // Every page load starts in a fresh draft. Older conversations remain in
+  // the sidebar and can be reopened explicitly.
+  const initialConversation = makeConversation();
+  conversations.unshift(initialConversation);
+  let activeConversationId = initialConversation.id;
   // Empty chats have no transcript to preserve; keep at most one for reuse.
   const emptyConversations = conversations
     .filter((conversation) => conversation.messages.length === 0)
