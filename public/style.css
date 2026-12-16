@@ -204,7 +204,7 @@ html[data-theme="light"] .moon-icon { display: block; }
 }
 .chat-area.empty-state .messages { display: flex; grid-row: 1; align-self: end; flex: 0 1 auto; max-height: 42vh; align-items: flex-end; overflow: visible; padding: 0 8px 23px; }
 .chat-area.empty-state .empty { margin: 0 auto; }
-.chat-area.empty-state .composer { position: relative; inset: auto; grid-row: 2; width: 100%; flex: 0 0 auto; transform: none; }
+.chat-area.empty-state .composer { position: relative; inset: auto; grid-row: 2; width: 100%; max-width: 640px; flex: 0 0 auto; transform: none; }
 .chat-area.empty-state .footnote { grid-row: 3; align-self: start; margin-top: 10px; }
 .suggestions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .chip {
@@ -287,13 +287,13 @@ html[data-theme="light"] .moon-icon { display: block; }
   padding: 8px 12px;
   transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
 }
-.composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.chat-area:not(.empty-state) .composer { bottom: 30px; }
 .composer textarea {
   width: auto; min-width: 0; min-height: 1.55em; flex: 1; resize: none; border: 0; outline: 0;
   background: transparent; color: var(--text); transition: height .14s ease;
   font: inherit; max-height: 180px; padding: 0;
 }
-.chat-area.empty-state .composer textarea { min-height: 4.65em; }
+.chat-area.empty-state .composer textarea { min-height: 6.2em; }
 .composer textarea::placeholder { color: var(--muted); }
 .composer-footer { display: flex; flex: 0 0 auto; min-height: 0; align-items: flex-end; }
 .composer-controls { display: flex; align-items: center; gap: 7px; }
@@ -311,6 +311,15 @@ html[data-theme="light"] .moon-icon { display: block; }
   max-width: 900px;
   text-align: center; color: var(--muted);
   font-size: 12px; margin: 8px auto 12px;
+}
+.chat-area:not(.empty-state) .footnote {
+  position: fixed;
+  z-index: 4;
+  right: 28px;
+  bottom: 4px;
+  left: 316px;
+  width: auto;
+  margin: 0 auto;
 }
 
 .modal-overlay { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(4, 10, 19, .66); backdrop-filter: blur(4px); animation: overlay-enter .2s ease-out both; }
@@ -348,6 +357,7 @@ html[data-theme="light"] .moon-icon { display: block; }
   .chat-area:not(.empty-state)::after { left: 250px; }
   .chat-area { padding: 0 18px; }
   .composer { left: 268px; right: 18px; }
+  .chat-area:not(.empty-state) .footnote { right: 18px; left: 268px; }
   .conversation-action { opacity: 1; }
 }
 
@@ -368,6 +378,7 @@ html[data-theme="light"] .moon-icon { display: block; }
   .welcome-title { gap: 9px; font-size: clamp(22px, 6vw, 30px); }
   .welcome-title img { width: 28px; height: 28px; }
   .composer { left: 13px; right: 13px; padding: 8px 10px; }
+  .chat-area:not(.empty-state) .footnote { right: 13px; left: 13px; }
   .footnote { font-size: 10px; }
 }
 
