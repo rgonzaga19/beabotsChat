@@ -3,6 +3,14 @@ import express from "express";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { GoogleGenAI } from "@google/genai";
+import {
+  closeDatabase,
+  databaseType,
+  deleteConversation,
+  initDatabase,
+  listConversations,
+  saveConversation,
+} from "./database.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -11,7 +19,7 @@ const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash";
 const SYSTEM_PROMPT =
   process.env.SYSTEM_PROMPT ||
   "You are Beabots, the helpful AI assistant for the Beacon Automation project. Be friendly and concise, and use markdown when it helps. If asked who you are, say you are Beabots. If asked who developed or built you, say you are the assistant built for the Beabots project at Beacon Automation. If asked what model powers you, answer transparently that Beabots is powered by Google Gemini; Beabots is the app and assistant name, not the underlying model. Never claim that Beabots is the underlying AI model.";
-const PORT = process.env.PORT || 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 if (!API_KEY || API_KEY === "PASTE_YOUR_KEY_HERE") {
   console.error(
@@ -26,7 +34,8 @@ if (!API_KEY || API_KEY === "PASTE_YOUR_KEY_HERE") {
 const ai = new GoogleGenAI({ apiKey: API_KEY });
 const app = express();
 
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "5mb" }));
+app.set("trust proxy", 1);
 app.use(express.static(path.join(__dirname, "public")));
 
 // --- Very small per-IP rate limiter (protects your free quota) ---
@@ -72,6 +81,84 @@ function toContents(messages) {
   if (contents[contents.length - 1].role !== "user") return null;
   return contents;
 }
+
+const SAFE_ID = /^[A-Za-z0-9_-]{8,100}$/;
+
+function validClientId(value) {
+  return typeof value === "string" && SAFE_ID.test(value);
+}
+
+function validConversation(value, routeId) {
+  if (!value || typeof value !== "object") return null;
+  if (value.id !== routeId || !SAFE_ID.test(value.id)) return null;
+  if (typeof value.title !== "string" || !Array.isArray(value.messages)) return null;
+  if (!value.title.trim() || value.title.length > 80 || value.messages.length > 2000) return null;
+
+  const messages = [];
+  for (const message of value.messages) {
+    if (!message || (message.role !== "user" && message.role !== "model")) return null;
+    if (typeof message.text !== "string" || !message.text.trim() || message.text.length > 50_000) return null;
+    messages.push({ role: message.role, text: message.text });
+  }
+
+  const createdAt = Number(value.createdAt);
+  const updatedAt = Number(value.updatedAt);
+  if (!Number.isSafeInteger(createdAt) || !Number.isSafeInteger(updatedAt) || createdAt <= 0 || updatedAt <= 0) return null;
+
+  return {
+    id: value.id,
+    title: value.title.trim(),
+    messages,
+    createdAt,
+    updatedAt,
+    customTitle: Boolean(value.customTitle),
+  };
+}
+
+app.get("/api/conversations", async (req, res) => {
+  const clientId = req.query.clientId;
+  if (!validClientId(clientId)) return res.status(400).json({ error: "Invalid client ID." });
+
+  try {
+    const conversations = await listConversations(clientId);
+    res.json({ storage: databaseType, conversations });
+  } catch (err) {
+    console.error("Could not load conversations:", err?.message || err);
+    res.status(500).json({ error: "Could not load conversation history." });
+  }
+});
+
+app.put("/api/conversations/:id", async (req, res) => {
+  const clientId = req.body?.clientId;
+  const conversation = validConversation(req.body?.conversation, req.params.id);
+  if (!validClientId(clientId) || !conversation) {
+    return res.status(400).json({ error: "Invalid conversation data." });
+  }
+
+  try {
+    await saveConversation(clientId, conversation);
+    res.json({ saved: true });
+  } catch (err) {
+    console.error("Could not save conversation:", err?.message || err);
+    res.status(500).json({ error: "Could not save conversation history." });
+  }
+});
+
+app.delete("/api/conversations/:id", async (req, res) => {
+  const clientId = req.query.clientId;
+  const id = req.params.id;
+  if (!validClientId(clientId) || !SAFE_ID.test(id)) {
+    return res.status(400).json({ error: "Invalid conversation ID." });
+  }
+
+  try {
+    const deleted = await deleteConversation(clientId, id);
+    res.json({ deleted });
+  } catch (err) {
+    console.error("Could not delete conversation:", err?.message || err);
+    res.status(500).json({ error: "Could not delete conversation history." });
+  }
+});
 
 // --- Streaming chat endpoint ---
 app.post("/api/chat", rateLimit, async (req, res) => {
@@ -124,9 +211,19 @@ app.post("/api/chat", rateLimit, async (req, res) => {
   }
 });
 
-app.get("/api/health", (_req, res) => res.json({ ok: true, model: MODEL }));
+app.get("/api/health", (_req, res) => res.json({ ok: true, model: MODEL, storage: databaseType }));
 
-app.listen(PORT, () => {
-  console.log(`\nGemini chat running at http://localhost:${PORT}`);
+await initDatabase();
+const httpServer = app.listen(PORT, "0.0.0.0", () => {
+  console.log(`\nBeabots chat running at http://localhost:${PORT}`);
   console.log(`Model: ${MODEL}\n`);
 });
+
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.once(signal, () => {
+    httpServer.close(async () => {
+      await closeDatabase();
+      process.exit(0);
+    });
+  });
+}

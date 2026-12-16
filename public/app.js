@@ -2,6 +2,8 @@
   const STORAGE_KEY = "beabots-conversations-v1";
   const ACTIVE_KEY = "beabots-active-conversation-v1";
   const LEGACY_KEY = "gemini-chat-history-v1";
+  const CLIENT_KEY = "beabots-client-id-v1";
+  const DELETED_KEY = "beabots-deleted-conversations-v1";
 
   const $messages = document.getElementById("messages");
   const $empty = document.getElementById("empty");
@@ -14,6 +16,7 @@
   const $conversationList = document.getElementById("conversation-list");
   const $conversationCount = document.getElementById("conversation-count");
   const $conversationSearch = document.getElementById("conversation-search");
+  const $persistenceStatus = document.getElementById("persistence-status");
   const $sidebarToggle = document.getElementById("sidebar-toggle");
   const $appBody = document.getElementById("app-body");
   const $chatArea = document.querySelector(".chat-area");
@@ -23,6 +26,7 @@
   const $renameError = document.getElementById("rename-error");
   const $renameCancel = document.getElementById("rename-cancel");
   const $renameClose = document.getElementById("rename-close");
+  const clientId = loadOrCreateClientId();
 
   function syncThemeToggle() {
     const nextTheme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
@@ -52,6 +56,11 @@
   let history = activeConversation().messages;
   let controller = null;
   let busy = false;
+  let databaseSyncing = true;
+  let databaseAvailable = false;
+  let databaseName = "database";
+  let remoteQueue = Promise.resolve();
+  let knownRemoteIds = new Set();
   let renderTimer = null;
   let renamingConversationId = null;
   let renameReturnFocus = null;
@@ -199,19 +208,179 @@
     return conversations.find((conversation) => conversation.id === activeConversationId);
   }
 
+  function loadOrCreateClientId() {
+    try {
+      const existing = localStorage.getItem(CLIENT_KEY);
+      if (existing) return existing;
+      const id = globalThis.crypto?.randomUUID?.() || ("client-" + Date.now() + "-" + Math.random().toString(36).slice(2, 12));
+      localStorage.setItem(CLIENT_KEY, id);
+      return id;
+    } catch {
+      return "client-" + Date.now() + "-" + Math.random().toString(36).slice(2, 12);
+    }
+  }
+
+  function readDeletedIds() {
+    try {
+      const ids = JSON.parse(localStorage.getItem(DELETED_KEY) || "[]");
+      return Array.isArray(ids) ? ids.filter((id) => typeof id === "string") : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writeDeletedIds(ids) {
+    try { localStorage.setItem(DELETED_KEY, JSON.stringify([...new Set(ids)])); } catch {}
+  }
+
+  function removeDeletedId(id) {
+    writeDeletedIds(readDeletedIds().filter((deletedId) => deletedId !== id));
+  }
+
+  function setPersistenceStatus(message, state = "") {
+    if (!$persistenceStatus) return;
+    $persistenceStatus.textContent = message;
+    $persistenceStatus.dataset.state = state;
+  }
+
+  function remoteUrl(id = "") {
+    const base = "/api/conversations";
+    return id ? base + "/" + encodeURIComponent(id) : base;
+  }
+
+  function enqueueRemote(task) {
+    remoteQueue = remoteQueue
+      .then(task)
+      .catch((error) => {
+        console.error("Conversation database sync failed:", error?.message || error);
+        databaseAvailable = false;
+        setPersistenceStatus("Database sync paused; local copy kept", "offline");
+      });
+  }
+
+  function persistConversation(conversation) {
+    if (!databaseAvailable || !conversation?.messages.length) return;
+    const snapshot = JSON.parse(JSON.stringify(conversation));
+    knownRemoteIds.add(snapshot.id);
+    enqueueRemote(async () => {
+      const response = await fetch(remoteUrl(snapshot.id), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientId, conversation: snapshot }),
+      });
+      if (!response.ok) throw new Error("Save failed (" + response.status + ")");
+    });
+  }
+
+  function persistDelete(id) {
+    if (!knownRemoteIds.has(id)) return;
+    const deletedIds = readDeletedIds();
+    if (!deletedIds.includes(id)) writeDeletedIds([...deletedIds, id]);
+    if (!databaseAvailable) return;
+    enqueueRemote(async () => {
+      const response = await fetch(remoteUrl(id) + "?clientId=" + encodeURIComponent(clientId), { method: "DELETE" });
+      if (!response.ok) throw new Error("Delete failed (" + response.status + ")");
+      knownRemoteIds.delete(id);
+      removeDeletedId(id);
+    });
+  }
+
+  function writeLocalState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations));
+      localStorage.setItem(ACTIVE_KEY, activeConversationId || "");
+      localStorage.setItem(LEGACY_KEY, JSON.stringify(history));
+    } catch {}
+  }
+
   function save(touch = true) {
     const active = activeConversation();
     if (active) {
       active.messages = history;
       if (touch) active.updatedAt = Date.now();
     }
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations));
-      localStorage.setItem(ACTIVE_KEY, activeConversationId || "");
-      // Keep the previous key current for users who may return to an older build.
-      localStorage.setItem(LEGACY_KEY, JSON.stringify(history));
-    } catch {}
+    writeLocalState();
     renderConversationList();
+    if (active) {
+      if (active.messages.length) persistConversation(active);
+      else persistDelete(active.id);
+    }
+  }
+
+  async function fetchRemoteConversations() {
+    const response = await fetch(remoteUrl() + "?clientId=" + encodeURIComponent(clientId));
+    if (!response.ok) throw new Error("Load failed (" + response.status + ")");
+    return response.json();
+  }
+
+  async function putRemoteConversation(conversation) {
+    const response = await fetch(remoteUrl(conversation.id), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clientId, conversation }),
+    });
+    if (!response.ok) throw new Error("Save failed (" + response.status + ")");
+  }
+
+  async function syncDatabase() {
+    setPersistenceStatus("Connecting to conversation database...", "loading");
+    try {
+      let responseData = await fetchRemoteConversations();
+      let remote = Array.isArray(responseData.conversations) ? responseData.conversations : [];
+      databaseName = responseData.storage || "Database";
+
+      const tombstones = readDeletedIds();
+      for (const id of tombstones) {
+        const response = await fetch(remoteUrl(id) + "?clientId=" + encodeURIComponent(clientId), { method: "DELETE" });
+        if (!response.ok) throw new Error("Could not sync a deleted conversation.");
+        removeDeletedId(id);
+      }
+
+      const remoteById = new Map(remote.map((conversation) => [conversation.id, conversation]));
+      for (const local of conversations) {
+        if (!local.messages.length || tombstones.includes(local.id)) continue;
+        const saved = remoteById.get(local.id);
+        if (!saved || local.updatedAt > saved.updatedAt) {
+          await putRemoteConversation(local);
+        }
+      }
+
+      responseData = await fetchRemoteConversations();
+      remote = Array.isArray(responseData.conversations) ? responseData.conversations : [];
+      databaseName = responseData.storage || databaseName;
+      knownRemoteIds = new Set(remote.map((conversation) => conversation.id));
+
+      const localDraft = conversations.find(
+        (conversation) => conversation.id === activeConversationId && conversation.messages.length === 0
+      );
+      conversations = remote;
+      if (localDraft && !knownRemoteIds.has(localDraft.id)) conversations.push(localDraft);
+
+      if (!conversations.some((conversation) => conversation.id === activeConversationId)) {
+        activeConversationId = localDraft?.id || remote[0]?.id || null;
+      }
+      if (!activeConversationId) {
+        const fresh = makeConversation();
+        conversations.push(fresh);
+        activeConversationId = fresh.id;
+      }
+      history = activeConversation().messages;
+      databaseAvailable = true;
+      databaseSyncing = false;
+      setPersistenceStatus("History saved in " + databaseName, "online");
+      writeLocalState();
+    } catch (error) {
+      console.error("Conversation database unavailable:", error?.message || error);
+      databaseAvailable = false;
+      databaseSyncing = false;
+      setPersistenceStatus("Database unavailable; using this device", "offline");
+    }
+
+    $input.disabled = busy;
+    $newChat.disabled = busy;
+    $send.disabled = false;
+    renderConversationList();
+    renderAll();
   }
 
   function conversationTitle(text) {
@@ -266,7 +435,7 @@
       const select = document.createElement("button");
       select.type = "button";
       select.className = "conversation-main";
-      select.disabled = busy;
+      select.disabled = busy || databaseSyncing;
       select.setAttribute("aria-current", conversation.id === activeConversationId ? "page" : "false");
 
       const title = document.createElement("span");
@@ -281,7 +450,7 @@
       const rename = document.createElement("button");
       rename.type = "button";
       rename.className = "conversation-action";
-      rename.disabled = busy;
+      rename.disabled = busy || databaseSyncing;
       rename.title = "Rename conversation";
       rename.setAttribute("aria-label", `Rename ${conversation.title}`);
       rename.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-.8L19 8a2.8 2.8 0 0 0-4-4L4 15z"/></svg>';
@@ -290,7 +459,7 @@
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "conversation-action delete";
-      remove.disabled = busy;
+      remove.disabled = busy || databaseSyncing;
       remove.title = "Delete conversation";
       remove.setAttribute("aria-label", `Delete ${conversation.title}`);
       remove.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18m-2 0-.9 14H5.9L5 6m4 0V4h6v2m-5 4v6m4-6v6"/></svg>';
@@ -302,7 +471,7 @@
   }
 
   function createNewConversation() {
-    if (busy) return;
+    if (busy || databaseSyncing) return;
     const active = activeConversation();
     if (active?.messages.length === 0) {
       closeSidebar();
@@ -328,7 +497,7 @@
   }
 
   function switchConversation(id) {
-    if (busy || id === activeConversationId) {
+    if (busy || databaseSyncing || id === activeConversationId) {
       closeSidebar();
       return;
     }
@@ -346,7 +515,7 @@
   }
 
   function renameConversation(id, trigger) {
-    if (busy) return;
+    if (busy || databaseSyncing) return;
     const conversation = conversations.find((item) => item.id === id);
     if (!conversation) return;
     renamingConversationId = id;
@@ -387,15 +556,17 @@
     const conversationId = conversation.id;
     closeRenameModal(false);
     save(false);
+    persistConversation(conversation);
     const row = [...$conversationList.children].find((item) => item.dataset.conversationId === conversationId);
     row?.querySelector(".conversation-action:not(.delete)")?.focus();
   }
 
   function deleteConversation(id) {
-    if (busy) return;
+    if (busy || databaseSyncing) return;
     const conversation = conversations.find((item) => item.id === id);
     if (!conversation || !window.confirm(`Delete "${conversation.title}"? This cannot be undone.`)) return;
     conversations = conversations.filter((item) => item.id !== id);
+    if (conversation.messages.length) persistDelete(id);
     if (activeConversationId === id) {
       const next = [...conversations].sort((a, b) => b.updatedAt - a.updatedAt)[0];
       if (next) activeConversationId = next.id;
@@ -489,8 +660,9 @@
     busy = state;
     $send.classList.toggle("hidden", state);
     $stop.classList.toggle("hidden", !state);
-    $input.disabled = state;
-    $newChat.disabled = state;
+    $input.disabled = state || databaseSyncing;
+    $newChat.disabled = state || databaseSyncing;
+    $send.disabled = databaseSyncing;
     renderConversationList();
     if (!state) $input.focus();
   }
@@ -503,7 +675,7 @@
   // ---------- Sending ----------
   async function send(text) {
     text = text.trim();
-    if (!text || busy) return;
+    if (!text || busy || databaseSyncing) return;
 
     const active = activeConversation();
     if (active && !active.customTitle && active.title === "New chat") {
@@ -671,5 +843,8 @@
 
   save(false);
   renderAll();
-  $input.focus();
+  $input.disabled = true;
+  $newChat.disabled = true;
+  $send.disabled = true;
+  syncDatabase();
 })();

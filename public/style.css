@@ -138,7 +138,11 @@ html[data-theme="light"] .moon-icon { display: block; }
 .conversation-action:disabled { opacity: .35; cursor: not-allowed; }
 .conversation-action.delete:hover { color: var(--danger); }
 .conversation-action svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.sidebar-footer { padding: 12px 6px 2px; color: var(--muted); font-size: 10px; line-height: 1.45; }
+.sidebar-footer { display: flex; align-items: flex-start; gap: 8px; padding: 12px 6px 2px; color: var(--muted); font-size: 10px; line-height: 1.45; }
+.sidebar-footer::before { width: 7px; height: 7px; flex: 0 0 7px; margin-top: 4px; border-radius: 50%; background: var(--muted); content: ""; }
+.sidebar-footer[data-state="loading"]::before { background: #fbbf24; }
+.sidebar-footer[data-state="online"]::before { background: var(--accent); }
+.sidebar-footer[data-state="offline"]::before { background: var(--danger); }
 .main-panel { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 .chat-area { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; padding: 0 28px; }
 .sidebar-toggle { display: none; }
