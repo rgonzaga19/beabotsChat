@@ -583,7 +583,7 @@
 
   // ---------- UI helpers ----------
   function scrollToBottom() {
-    $messages.scrollTop = $messages.scrollHeight;
+    window.scrollTo(0, document.documentElement.scrollHeight);
   }
 
   function addCopyButtons(bubble) {
