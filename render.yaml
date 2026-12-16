@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: beabots
+    name: beabotsChat
     runtime: node
     plan: free
     buildCommand: npm install
