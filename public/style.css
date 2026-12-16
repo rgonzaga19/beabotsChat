@@ -92,7 +92,7 @@ button { font: inherit; cursor: pointer; }
 button, .conversation-row, .conversation-search, .composer, .chip {
   transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease, color .18s ease, transform .18s ease, opacity .18s ease;
 }
-button:focus-visible, .conversation-row:focus-within {
+button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -147,6 +147,7 @@ html[data-theme="light"] .moon-icon { display: block; }
 .conversation-list > * { direction: ltr; }
 .conversation-no-results { padding: 10px 7px; color: var(--muted); font-size: 12px; }
 .conversation-row { display: flex; align-items: center; gap: 3px; min-width: 0; padding: 3px; border: 0; border-radius: 9px; }
+.conversation-row button:focus-visible { outline: 0; }
 .conversation-row:hover { background: color-mix(in srgb, var(--panel-raised) 62%, transparent); transform: translateX(2px); }
 .conversation-row.active { background: var(--panel-raised); }
 .conversation-main { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 3px; padding: 6px 7px; overflow: hidden; border: 0; background: transparent; color: var(--text); text-align: left; }
